@@ -7,6 +7,7 @@ import {
   ServicesSection,
   WhyChooseUs,
 } from "@/components/features/home";
+import { RecyclingAwareness } from "@/components/features/home/recycling-awareness";
 
 export default async function HomePage() {
   const { categories, error } = await getActiveCategories();
@@ -18,6 +19,7 @@ export default async function HomePage() {
       <HowItWorks />
       <ServicesSection />
       <WhyChooseUs />
+      <RecyclingAwareness />
       <CtaSection />
     </main>
   );

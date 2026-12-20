@@ -1,29 +1,32 @@
-import { ArrowRight, ClipboardList, Recycle, Truck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/shared/container";
 
-const services = [
-  {
-    title: "Waste Pickup Requests",
-    description:
-      "Submit pickup requests with your location, preferred schedule, and waste details through the platform.",
-    icon: ClipboardList,
-  },
-  {
-    title: "Category-Based Collection",
-    description:
-      "Sort waste by category so collection and recycling can be handled more efficiently and responsibly.",
-    icon: Recycle,
-  },
-  {
-    title: "Collection & Recycling Tracking",
-    description:
-      "Follow request progress from scheduling to collection and support transparent recycling outcomes.",
-    icon: Truck,
-  },
-];
+type Category = {
+  _id: string;
+  name: string;
+  description: string;
+  image?: string;
+  pricePerKg?: number;
+};
 
-export function ServicesSection() {
+async function getCategories(): Promise<Category[]> {
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/categories/active`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function ServicesSection() {
+  const categories = await getCategories();
+
   return (
     <section className="bg-[#10182e] py-20 text-white sm:py-24">
       <Container>
@@ -46,28 +49,47 @@ export function ServicesSection() {
           </Link>
         </div>
 
-        <div className="mt-14 grid gap-6 lg:grid-cols-3">
-          {services.map((service) => {
-            const Icon = service.icon;
-            return (
+        {categories.length > 0 ? (
+          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.map((category) => (
               <div
-                key={service.title}
-                className="rounded-2xl border border-white/10 bg-white/[0.05] p-7 backdrop-blur"
+                key={category._id}
+                className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] backdrop-blur"
               >
-                <div className="flex size-12 items-center justify-center rounded-full bg-[#c86a42]/15 text-[#e7b48f] ring-1 ring-[#c86a42]/25">
-                  <Icon className="size-5" />
+                {category.image ? (
+                  <div className="relative h-48 w-full">
+                    <Image
+                      src={category.image}
+                      alt={category.name}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                ) : null}
+                <div className="p-7">
+                  <h3 className="text-xl font-semibold tracking-tight text-white">{category.name}</h3>
+                  <p className="mt-3 text-sm leading-7 text-white/72">{category.description}</p>
+                  {category.pricePerKg ? (
+                    <p className="mt-3 text-sm font-medium text-[#e7b48f]">
+                      ৳{category.pricePerKg} / kg
+                    </p>
+                  ) : null}
+                  <Link
+                    href="/dashboard/request-pickup"
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#c86a42] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#b85d39]"
+                  >
+                    Request Pickup
+                    <ArrowRight className="size-4" />
+                  </Link>
                 </div>
-                <h3 className="mt-7 text-xl font-semibold tracking-tight text-white">{service.title}</h3>
-                <p className="mt-3 text-sm leading-7 text-white/72">{service.description}</p>
               </div>
-            );
-          })}
-        </div>
-
-        <p className="mt-8 text-xs text-white/45">
-          Service details shown here reflect the platform&apos;s core workflow. No dedicated services API is integrated
-          on this page.
-        </p>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-14 rounded-2xl border border-white/10 bg-white/[0.05] p-7 text-sm text-white/65">
+            Services are loading. Please make sure the backend server is running.
+          </p>
+        )}
       </Container>
     </section>
   );
