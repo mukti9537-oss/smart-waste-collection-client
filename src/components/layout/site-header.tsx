@@ -1,0 +1,148 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, Recycle, X } from "lucide-react";
+import { useState } from "react";
+import { Container } from "@/components/shared/container";
+import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
+
+const publicLinks = [
+  { href: "/", label: "Home" },
+  { href: "/about", label: "About Us" },
+  { href: "/services", label: "Services" },
+  { href: "/waste-categories", label: "Categories" },
+];
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const { data: session, isPending } = authClient.useSession();
+  const [open, setOpen] = useState(false);
+
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  const dashboardHref =
+    role === "ADMIN"
+      ? "/admin/dashboard"
+      : role === "OPERATOR"
+        ? "/operator/dashboard"
+        : "/dashboard";
+
+  return (
+    <header className="absolute inset-x-0 top-0 z-50">
+      <Container className="flex h-24 items-center justify-between gap-6">
+        <Link href="/" className="flex items-center gap-3 text-white">
+          <span className="flex size-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.04]">
+            <Recycle className="size-5 text-[#e7c9ad]" />
+          </span>
+          <span className="text-[1.7rem] font-semibold tracking-tight">EcoCollect</span>
+        </Link>
+
+        <nav className="hidden items-center gap-10 md:flex">
+          {publicLinks.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "text-[15px] transition-colors hover:text-white",
+                  active ? "text-white" : "text-white/80",
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="hidden items-center gap-3 md:flex">
+          {!isPending && session ? (
+            <Link
+              href={dashboardHref}
+              className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-7 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+            >
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-7 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+              >
+                Login
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex items-center rounded-full bg-[#c86a42] px-7 py-3 text-sm font-medium text-white transition hover:bg-[#b85d39]"
+              >
+                Register
+              </Link>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="inline-flex size-10 items-center justify-center rounded-full border border-white/25 text-white md:hidden"
+        >
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+      </Container>
+
+      {open ? (
+        <div className="border-t border-white/10 bg-[#1a1a22]/92 backdrop-blur-md md:hidden">
+          <Container className="flex flex-col gap-1 py-4">
+            {publicLinks.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "rounded-lg px-3 py-2.5 text-sm transition-colors",
+                    active ? "bg-white/5 text-white" : "text-white/75 hover:bg-white/5 hover:text-white",
+                  )}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+            <div className="mt-3 flex items-center gap-3 px-3">
+              {!isPending && session ? (
+                <Link
+                  href={dashboardHref}
+                  onClick={() => setOpen(false)}
+                  className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-6 py-2.5 text-sm font-medium text-white"
+                >
+                  Dashboard
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-6 py-2.5 text-sm font-medium text-white"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex items-center rounded-full bg-[#c86a42] px-6 py-2.5 text-sm font-medium text-white"
+                  >
+                    Register
+                  </Link>
+                </>
+              )}
+            </div>
+          </Container>
+        </div>
+      ) : null}
+    </header>
+  );
+}
