@@ -1,24 +1,36 @@
-import { CalendarClock, ListChecks, Truck } from "lucide-react";
+import { BadgeCheck, ClipboardList, CreditCard, Recycle, Truck } from "lucide-react";
 import { Container } from "@/components/shared/container";
 
 const steps = [
   {
     number: "01",
-    title: "Select Waste Categories",
-    description: "Choose the types of recyclable materials you want to dispose of responsibly.",
-    icon: ListChecks,
+    title: "Submit a Collection Request",
+    description: "Select waste categories, enter estimated quantities and choose your preferred pickup date and time.",
+    icon: ClipboardList,
   },
   {
     number: "02",
-    title: "Schedule a Collection",
-    description: "Pick a convenient time and area for your waste pickup request.",
-    icon: CalendarClock,
+    title: "Admin Approves the Request",
+    description: "Our admin reviews your request and assigns an operator for your collection.",
+    icon: BadgeCheck,
   },
   {
     number: "03",
-    title: "Get Your Waste Collected",
-    description: "Our collection team handles the pickup and supports proper recycling.",
+    title: "Operator Collects the Waste",
+    description: "The operator arrives at your address, collects the waste and records the actual weight.",
     icon: Truck,
+  },
+  {
+    number: "04",
+    title: "Customer Pays the Collection Fee",
+    description: "Pay the final fee online, calculated from the actual collected weight.",
+    icon: CreditCard,
+  },
+  {
+    number: "05",
+    title: "Waste Is Sorted and Recycled",
+    description: "Collected waste is sorted, and recyclable materials are sent for recycling.",
+    icon: Recycle,
   },
 ];
 
@@ -32,11 +44,11 @@ export function HowItWorks() {
             A simple path to responsible recycling.
           </h2>
           <p className="mt-5 text-base leading-8 text-white/65">
-            From sorting to pickup, every step is designed to make recycling easier for your home and community.
+            From request to recycling, every step is designed to make waste collection easier for your home and community.
           </p>
         </div>
 
-        <div className="mt-14 grid gap-6 lg:grid-cols-3">
+        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {steps.map((step) => {
             const Icon = step.icon;
             return (
