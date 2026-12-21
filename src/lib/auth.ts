@@ -27,6 +27,14 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128,
   },
+  user: {
+    additionalFields: {
+      phone: {
+        type: "string",
+        required: false,
+      },
+    },
+  },
   ...(googleClientId && googleClientSecret
     ? {
         socialProviders: {
