@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, Recycle, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronDown, LogOut, Menu, Recycle, User, X } from "lucide-react";
 import { useState } from "react";
 import { Container } from "@/components/shared/container";
 import { authClient } from "@/lib/auth-client";
@@ -17,8 +17,10 @@ const publicLinks = [
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [open, setOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const role = (session?.user as { role?: string } | undefined)?.role;
   const dashboardHref =
@@ -27,6 +29,20 @@ export function SiteHeader() {
       : role === "OPERATOR"
         ? "/operator/dashboard"
         : "/dashboard";
+  const profileHref =
+    role === "ADMIN"
+      ? "/admin/dashboard"
+      : role === "OPERATOR"
+        ? "/operator/dashboard"
+        : "/dashboard/profile";
+
+  async function handleLogout() {
+    await authClient.signOut();
+    setProfileOpen(false);
+    setOpen(false);
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <header className="absolute inset-x-0 top-0 z-50">
@@ -58,12 +74,51 @@ export function SiteHeader() {
 
         <div className="hidden items-center gap-3 md:flex">
           {!isPending && session ? (
-            <Link
-              href={dashboardHref}
-              className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-7 py-3 text-sm font-medium text-white transition hover:bg-white/10"
-            >
-              Dashboard
-            </Link>
+            <>
+              <Link
+                href={dashboardHref}
+                className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-7 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+              >
+                Dashboard
+              </Link>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-transparent py-2 pr-4 pl-2 text-sm font-medium text-white transition hover:bg-white/10"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-full bg-[#c86a42] text-sm font-semibold text-white">
+                    {session.user.name?.charAt(0).toUpperCase() ?? "U"}
+                  </span>
+                  {session.user.name}
+                  <ChevronDown className="size-4" />
+                </button>
+                {profileOpen ? (
+                  <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#1a1a22] shadow-2xl">
+                    <div className="border-b border-white/10 px-4 py-3">
+                      <p className="text-sm font-medium text-white">{session.user.name}</p>
+                      <p className="truncate text-xs text-white/55">{session.user.email}</p>
+                    </div>
+                    <Link
+                      href={profileHref}
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-white/80 transition hover:bg-white/5 hover:text-white"
+                    >
+                      <User className="size-4" />
+                      Profile
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-white/80 transition hover:bg-white/5 hover:text-white"
+                    >
+                      <LogOut className="size-4" />
+                      Logout
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </>
           ) : (
             <>
               <Link
@@ -112,15 +167,25 @@ export function SiteHeader() {
                 </Link>
               );
             })}
-            <div className="mt-3 flex items-center gap-3 px-3">
+            <div className="mt-3 flex flex-wrap items-center gap-3 px-3">
               {!isPending && session ? (
-                <Link
-                  href={dashboardHref}
-                  onClick={() => setOpen(false)}
-                  className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-6 py-2.5 text-sm font-medium text-white"
-                >
-                  Dashboard
-                </Link>
+                <>
+                  <Link
+                    href={dashboardHref}
+                    onClick={() => setOpen(false)}
+                    className="inline-flex items-center rounded-full border border-white/35 bg-transparent px-6 py-2.5 text-sm font-medium text-white"
+                  >
+                    Dashboard
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#c86a42] px-6 py-2.5 text-sm font-medium text-white"
+                  >
+                    <LogOut className="size-4" />
+                    Logout
+                  </button>
+                </>
               ) : (
                 <>
                   <Link
