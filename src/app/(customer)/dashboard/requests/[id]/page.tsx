@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
+
+type Item = {
+  categoryName?: string;
+  estimatedWeight?: number;
+  actualWeight?: number;
+  unitPrice?: number;
+  image?: string;
+  description?: string;
+};
+type CollectionRequest = {
+  _id: string;
+  requestNumber: string;
+  status: string;
+  paymentStatus?: string;
+  pickupAddress?: string;
+  scheduledDate?: string;
+  preferredDate?: string;
+  estimatedFee?: number;
+  finalFee?: number;
+  collectionNotes?: string;
+  assignedOperatorId?: { name?: string; email?: string; phone?: string } | string;
+  items?: Item[];
+};
+type Recycling = {
+  _id: string;
+  categoryName?: string;
+  actualCollected?: number;
+  recyclable?: number;
+  nonRecyclable?: number;
+  processingStatus?: string;
+};
+
+const API = process.env.NEXT_PUBLIC_API_URL;
+const FLOW = ["PENDING", "ASSIGNED", "SCHEDULED", "AWAITING_PAYMENT", "COMPLETED"];
+
+export default function RequestDetailsPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [request, setRequest] = useState<CollectionRequest | null>(null);
+  const [recycling, setRecycling] = useState<Recycling[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    authClient
+      .token()
+      .then(async ({ data }) => {
+        const headers = { Authorization: `Bearer ${data?.token ?? ""}` };
+        const reqJson = await fetch(`${API}/requests/${id}`, { headers }).then((r) => r.json());
+        const recJson = await fetch(`${API}/recycling-records/request/${id}`, { headers })
+          .then((r) => r.json())
+          .catch(() => ({ data: [] }));
+        if (cancelled) return;
+        setRequest(reqJson.data ?? null);
+        setRecycling(Array.isArray(recJson.data) ? recJson.data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load request details.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  async function handleCancel() {
+    if (!window.confirm("Cancel this request?")) return;
+    const { data } = await authClient.token();
+    const res = await fetch(`${API}/requests/${id}/cancel`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+    });
+    if (res.ok) router.push("/dashboard/requests");
+    else setError("Could not cancel this request.");
+  }
+
+  if (loading) return <p className="p-6 text-sm text-white/60">Loading details...</p>;
+  if (!request) return <p className="p-6 text-sm text-red-300">{error || "Request not found."}</p>;
+
+  const operator =
+    typeof request.assignedOperatorId === "object" ? request.assignedOperatorId : null;
+  const currentStep = FLOW.indexOf(request.status);
+  const canCancel = ["PENDING", "ASSIGNED", "SCHEDULED"].includes(request.status);
+
+  return (
+    <div className="space-y-8 p-6 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">{request.requestNumber}</h1>
+          <p className="mt-1 text-sm text-white/60">Collection request details</p>
+        </div>
+        {canCancel ? (
+          <button onClick={handleCancel} className="rounded-[14px] border border-red-300/40 px-5 py-3 text-sm text-red-200 transition hover:bg-red-500/10">
+            Cancel Request
+          </button>
+        ) : null}
+      </div>
+
+      {error ? <p className="text-sm text-red-300">{error}</p> : null}
+
+      <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+        <h2 className="font-semibold">Status Timeline</h2>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {FLOW.map((step, index) => (
+            <span key={step} className={`rounded-full px-3 py-1 text-xs ${index <= currentStep ? "bg-[#c86a42] text-white" : "border border-white/20 text-white/60"}`}>
+              {step}
+            </span>
+          ))}
+          {["REJECTED", "CANCELLED"].includes(request.status) ? (
+            <span className="rounded-full bg-red-500/20 px-3 py-1 text-xs text-red-200">{request.status}</span>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-6 text-sm">
+        <h2 className="font-semibold">Request Information</h2>
+        <p>Pickup address: {request.pickupAddress || "-"}</p>
+        <p>Scheduled pickup date: {request.scheduledDate ? new Date(request.scheduledDate).toLocaleDateString() : request.preferredDate ? new Date(request.preferredDate).toLocaleDateString() : "-"}</p>
+        <p>Assigned Operator: {operator ? `${operator.name ?? ""} ${operator.phone ?? ""} ${operator.email ?? ""}` : "Not assigned yet"}</p>
+        <p>Estimated collection fee: Tk {request.estimatedFee ?? 0}</p>
+        <p>Final collection fee: {request.finalFee ? `Tk ${request.finalFee}` : "Not calculated yet"}</p>
+        <p>Payment status: {request.paymentStatus ?? "UNPAID"}</p>
+        <p>Collection status: {request.status}</p>
+        <p>Collection notes: {request.collectionNotes || "-"}</p>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+        <h2 className="font-semibold">Waste Categories</h2>
+        {(request.items ?? []).map((item, index) => (
+          <div key={index} className="flex flex-wrap items-center gap-4">
+            {item.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.image} alt={item.categoryName ?? "Waste"} className="h-20 w-20 rounded-2xl object-cover" />
+            ) : null}
+            <div className="text-sm">
+              <p>{item.categoryName}</p>
+              <p className="text-white/60">
+                Estimated: {item.estimatedWeight ?? 0} kg | Actual: {item.actualWeight ?? "-"} kg | Tk {item.unitPrice ?? 0}/kg
+              </p>
+              {item.description ? <p className="text-white/50">{item.description}</p> : null}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+        <h2 className="font-semibold">Recycling Summary</h2>
+        {recycling.length === 0 ? (
+          <p className="text-sm text-white/60">No recycling record yet.</p>
+        ) : (
+          recycling.map((r) => (
+            <div key={r._id} className="flex flex-wrap justify-between gap-2 text-sm">
+              <span>{r.categoryName}</span>
+              <span className="text-white/60">
+                Collected: {r.actualCollected ?? 0} kg | Recyclable: {r.recyclable ?? 0} kg | Non-recyclable: {r.nonRecyclable ?? 0} kg | {r.processingStatus}
+              </span>
+            </div>
+          ))
+        )}
+      </section>
+    </div>
+  );
+}
