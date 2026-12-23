@@ -22,7 +22,7 @@ const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ],
   ADMIN: [
     { href: "/admin/dashboard", label: "Overview" },
-    { href: "/admin/dashboard/users", label: "Users" },
+    { href: "/admin/dashboard/operators", label: "Operators" },
     { href: "/admin/dashboard/requests", label: "Requests" },
     { href: "/admin/dashboard/categories", label: "Categories" },
     { href: "/admin/dashboard/areas", label: "Areas" },
@@ -42,7 +42,7 @@ export function DashboardShell({ role, title, description, children }: Dashboard
   return (
     <div className="bg-[linear-gradient(115deg,#10182e_0%,#182033_28%,#3a2a2a_52%,#7a412d_76%,#b45a2d_100%)] pt-24 text-white">
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr] lg:px-8">
-        <aside className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 backdrop-blur">
+        <aside className="self-start rounded-2xl border border-white/10 bg-white/[0.05] p-3 backdrop-blur">
           <nav className="flex flex-row gap-1 overflow-x-auto lg:flex-col">
             {navItems.map((item) => (
               <Link

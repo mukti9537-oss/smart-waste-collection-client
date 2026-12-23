@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { nextCookies } from "better-auth/next-js";
 import { admin, jwt } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import { adminAc, defaultStatements, userAc } from "better-auth/plugins/admin/access";
 import { mongoClient, mongoDb } from "@/lib/db";
 
 const appUrl = process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -11,6 +13,18 @@ const useMongoTransactions = process.env.MONGO_USE_TRANSACTIONS !== "false";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+const ac = createAccessControl(defaultStatements);
+
+const ADMIN = ac.newRole({
+  ...adminAc.statements,
+});
+const OPERATOR = ac.newRole({
+  ...userAc.statements,
+});
+const CUSTOMER = ac.newRole({
+  ...userAc.statements,
+});
 
 export const auth = betterAuth({
   appName: "Smart Waste Collection & Recycling Platform",
@@ -22,8 +36,6 @@ export const auth = betterAuth({
     : mongodbAdapter(mongoDb),
   emailAndPassword: {
     enabled: true,
-    // Public sign-up is allowed for CUSTOMER self-registration only.
-    // Role assignment is controlled by admin plugin/default role (not user input).
     minPasswordLength: 8,
     maxPasswordLength: 128,
   },
@@ -47,7 +59,12 @@ export const auth = betterAuth({
     : {}),
   plugins: [
     admin({
-      // Platform roles: CUSTOMER | OPERATOR | ADMIN
+      ac,
+      roles: {
+        ADMIN,
+        OPERATOR,
+        CUSTOMER,
+      },
       defaultRole: "CUSTOMER",
       adminRoles: ["ADMIN"],
     }),
@@ -55,7 +72,6 @@ export const auth = betterAuth({
       jwt: {
         issuer: jwtIssuer,
         audience: jwtAudience,
-        // Include role in JWT claims so Express can enforce RBAC without a DB lookup.
         definePayload: ({ user }) => ({
           id: user.id,
           email: user.email,
@@ -64,7 +80,6 @@ export const auth = betterAuth({
         }),
       },
     }),
-    // Must be last so Better Auth can set cookies in Next.js server actions/routes.
     nextCookies(),
   ],
 });
