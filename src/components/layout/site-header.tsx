@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Menu, Recycle, User, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Container } from "@/components/shared/container";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -15,12 +15,32 @@ const publicLinks = [
   { href: "/waste-categories", label: "Categories" },
 ];
 
+const API = process.env.NEXT_PUBLIC_API_URL;
+
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileImage, setProfileImage] = useState("");
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    authClient
+      .token()
+      .then(({ data }) =>
+        fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${data?.token ?? ""}` } }).then((r) => r.json()),
+      )
+      .then((json) => {
+        if (!cancelled && json.data?.image) setProfileImage(json.data.image);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [session, pathname]);
 
   const role = (session?.user as { role?: string } | undefined)?.role;
   const dashboardHref =
@@ -31,10 +51,11 @@ export function SiteHeader() {
         : "/dashboard";
   const profileHref =
     role === "ADMIN"
-      ? "/admin/dashboard"
+      ? "/admin/dashboard/profile"
       : role === "OPERATOR"
-        ? "/operator/dashboard"
+        ? "/operator/dashboard/profile"
         : "/dashboard/profile";
+  const avatarImage = profileImage || session?.user.image || "";
 
   async function handleLogout() {
     await authClient.signOut();
@@ -87,9 +108,14 @@ export function SiteHeader() {
                   onClick={() => setProfileOpen((v) => !v)}
                   className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-transparent py-2 pr-4 pl-2 text-sm font-medium text-white transition hover:bg-white/10"
                 >
-                  <span className="flex size-8 items-center justify-center rounded-full bg-[#c86a42] text-sm font-semibold text-white">
-                    {session.user.name?.charAt(0).toUpperCase() ?? "U"}
-                  </span>
+                  {avatarImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatarImage} alt={session.user.name ?? "Profile"} className="size-8 rounded-full object-cover" />
+                  ) : (
+                    <span className="flex size-8 items-center justify-center rounded-full bg-[#c86a42] text-sm font-semibold text-white">
+                      {session.user.name?.charAt(0).toUpperCase() ?? "U"}
+                    </span>
+                  )}
                   {session.user.name}
                   <ChevronDown className="size-4" />
                 </button>
