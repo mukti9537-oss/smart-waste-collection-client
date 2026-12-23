@@ -17,8 +17,8 @@ const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ],
   OPERATOR: [
     { href: "/operator/dashboard", label: "Overview" },
-    { href: "/operator/dashboard/requests", label: "Assignments" },
-    { href: "/operator/dashboard/collections", label: "Collections" },
+    { href: "/operator/requests", label: "Assignments" },
+    { href: "/operator/recycling", label: "Recycling" },
   ],
   ADMIN: [
     { href: "/admin/dashboard", label: "Overview" },
