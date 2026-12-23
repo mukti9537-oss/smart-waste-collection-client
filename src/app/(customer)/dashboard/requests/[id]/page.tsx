@@ -36,7 +36,7 @@ type Recycling = {
 };
 
 const API = process.env.NEXT_PUBLIC_API_URL;
-const FLOW = ["PENDING", "ASSIGNED", "SCHEDULED", "AWAITING_PAYMENT", "COMPLETED"];
+const FLOW = ["PENDING", "ASSIGNED", "SCHEDULED", "AWAITING_PAYMENT", "PAID", "COMPLETED"];
 
 export default function RequestDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -44,6 +44,7 @@ export default function RequestDetailsPage() {
   const [request, setRequest] = useState<CollectionRequest | null>(null);
   const [recycling, setRecycling] = useState<Recycling[]>([]);
   const [loading, setLoading] = useState(true);
+  const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -82,6 +83,27 @@ export default function RequestDetailsPage() {
     else setError("Could not cancel this request.");
   }
 
+  async function handlePay() {
+    setPaying(true);
+    setError("");
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/payments/create-session/${id}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+      });
+      const json = await res.json();
+      if (res.ok && json.data?.url) {
+        window.location.href = json.data.url;
+        return;
+      }
+      setError(json.message || "Could not start payment.");
+    } catch {
+      setError("Could not start payment.");
+    }
+    setPaying(false);
+  }
+
   if (loading) return <p className="p-6 text-sm text-white/60">Loading details...</p>;
   if (!request) return <p className="p-6 text-sm text-red-300">{error || "Request not found."}</p>;
 
@@ -89,6 +111,7 @@ export default function RequestDetailsPage() {
     typeof request.assignedOperatorId === "object" ? request.assignedOperatorId : null;
   const currentStep = FLOW.indexOf(request.status);
   const canCancel = ["PENDING", "ASSIGNED", "SCHEDULED"].includes(request.status);
+  const canPay = request.status === "AWAITING_PAYMENT" && request.paymentStatus !== "PAID";
 
   return (
     <div className="space-y-8 p-6 text-white">
@@ -97,11 +120,18 @@ export default function RequestDetailsPage() {
           <h1 className="text-2xl font-semibold">{request.requestNumber}</h1>
           <p className="mt-1 text-sm text-white/60">Collection request details</p>
         </div>
-        {canCancel ? (
-          <button onClick={handleCancel} className="rounded-[14px] border border-red-300/40 px-5 py-3 text-sm text-red-200 transition hover:bg-red-500/10">
-            Cancel Request
-          </button>
-        ) : null}
+        <div className="flex gap-3">
+          {canPay ? (
+            <button onClick={handlePay} disabled={paying} className="rounded-[14px] bg-[#c86a42] px-6 py-3 text-sm font-medium transition hover:bg-[#b85f3a] disabled:opacity-50">
+              {paying ? "Opening payment..." : `Pay Now Tk ${request.finalFee ?? 0}`}
+            </button>
+          ) : null}
+          {canCancel ? (
+            <button onClick={handleCancel} className="rounded-[14px] border border-red-300/40 px-5 py-3 text-sm text-red-200 transition hover:bg-red-500/10">
+              Cancel Request
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {error ? <p className="text-sm text-red-300">{error}</p> : null}

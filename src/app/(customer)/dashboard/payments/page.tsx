@@ -65,9 +65,9 @@ export default function PaymentsPage() {
           {payments.map((p) => (
             <div key={p._id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-sm">
+                <div className="min-w-0 text-sm">
                   <p className="font-medium">{requestNumber(p)}</p>
-                  <p className="mt-1 text-xs text-white/50">Transaction ID: {p.transactionId ?? "-"}</p>
+                  <p className="mt-1 max-w-xs truncate text-xs text-white/50">Transaction ID: {p.transactionId ?? "-"}</p>
                   <p className="mt-1 text-xs text-white/50">
                     {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : ""} | {p.paymentMethod ?? p.method ?? "-"}
                   </p>
@@ -90,7 +90,7 @@ export default function PaymentsPage() {
           <div className="w-full max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#1a1a22] p-6 text-sm">
             <h2 className="font-semibold">Payment Details</h2>
             <p>Request number: {requestNumber(selected)}</p>
-            <p>Transaction ID: {selected.transactionId ?? "-"}</p>
+            <p className="break-all">Transaction ID: {selected.transactionId ?? "-"}</p>
             <p>Amount: Tk {selected.amount ?? 0}</p>
             <p>Payment method: {selected.paymentMethod ?? selected.method ?? "-"}</p>
             <p>Payment date: {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : "-"}</p>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 type Item = {
-  category?: string;
+  categoryId?: string;
   categoryName?: string;
   actualWeight?: number;
 };
@@ -43,7 +43,7 @@ export default function OperatorRecyclingPage() {
       setRequests(
         (json.data ?? []).filter(
           (r: CollectionRequest) =>
-            r.paymentStatus === "PAID" || ["COLLECTED", "COMPLETED"].includes(r.status),
+            r.paymentStatus === "PAID" || ["PAID", "COMPLETED"].includes(r.status),
         ),
       );
     } catch {
@@ -61,7 +61,7 @@ export default function OperatorRecyclingPage() {
         setRequests(
           (json.data ?? []).filter(
             (r: CollectionRequest) =>
-              r.paymentStatus === "PAID" || ["COLLECTED", "COMPLETED"].includes(r.status),
+              r.paymentStatus === "PAID" || ["PAID", "COMPLETED"].includes(r.status),
           ),
         );
       })
@@ -113,7 +113,7 @@ export default function OperatorRecyclingPage() {
         headers,
         body: JSON.stringify({
           requestId: selected._id,
-          categoryId: item?.category,
+          categoryId: item?.categoryId,
           categoryName: item?.categoryName,
           actualCollected: item?.actualWeight,
           recyclable: Number(rows[i].recyclable),
