@@ -31,6 +31,26 @@ type Stats = {
   categoryDistribution: { _id: string; count: number; weight: number }[];
   monthlyRequests: { _id: string; count: number }[];
   monthlyRevenue: { _id: string; total: number }[];
+  collectedByCategory: { _id: string; totalCollected: number; requests: number }[];
+  areaStats: {
+    areaName: string;
+    totalRequests: number;
+    completedRequests: number;
+    totalRevenue: number;
+  }[];
+  recyclingCenterStats: {
+    _id: string;
+    totalRecords: number;
+    totalCollected: number;
+    totalRecyclable: number;
+    totalNonRecyclable: number;
+  }[];
+  monthlyCollection: {
+    _id: string;
+    totalCollected: number;
+    totalRecyclable: number;
+    totalNonRecyclable: number;
+  }[];
 };
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -164,6 +184,64 @@ export default function AdminDashboardPage() {
               <YAxis stroke="#ffffff99" allowDecimals={false} />
               <Tooltip />
               <Bar dataKey="count" fill="#4d96ff" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className={chartCard}>
+          <h2 className="mb-4 font-semibold">Collected Waste by Category (kg)</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={stats.collectedByCategory ?? []}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff22" />
+              <XAxis dataKey="_id" stroke="#ffffff99" />
+              <YAxis stroke="#ffffff99" />
+              <Tooltip />
+              <Bar dataKey="totalCollected" fill="#9b5de5" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className={chartCard}>
+          <h2 className="mb-4 font-semibold">Area-wise Collection Statistics</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={stats.areaStats ?? []}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff22" />
+              <XAxis dataKey="areaName" stroke="#ffffff99" />
+              <YAxis stroke="#ffffff99" allowDecimals={false} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="totalRequests" name="Total Requests" fill="#4d96ff" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="completedRequests" name="Completed" fill="#7fb069" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className={chartCard}>
+          <h2 className="mb-4 font-semibold">Recycling Center Performance (kg)</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={stats.recyclingCenterStats ?? []}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff22" />
+              <XAxis dataKey="_id" stroke="#ffffff99" />
+              <YAxis stroke="#ffffff99" />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="totalRecyclable" name="Recyclable" fill="#7fb069" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="totalNonRecyclable" name="Non-Recyclable" fill="#c86a42" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className={chartCard}>
+          <h2 className="mb-4 font-semibold">Monthly Waste Collection (kg)</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={stats.monthlyCollection ?? []}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff22" />
+              <XAxis dataKey="_id" stroke="#ffffff99" />
+              <YAxis stroke="#ffffff99" />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="totalCollected" name="Collected" fill="#e7b48f" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="totalRecyclable" name="Recyclable" fill="#7fb069" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
