@@ -1,31 +1,38 @@
+"use client";
+
+import { useCallback, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/shared/container";
+import { SafeImage } from "@/components/shared/safe-image";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Category = {
   _id: string;
   name: string;
-  description: string;
+  description?: string;
   image?: string;
   pricePerKg?: number;
 };
 
-async function getCategories(): Promise<Category[]> {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/categories/active`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return [];
-    const json = await res.json();
-    return json.data ?? [];
-  } catch {
-    return [];
-  }
-}
+export function ServicesSection({ initialCategories = [] }: { initialCategories?: Category[] }) {
+  const [categories, setCategories] = useState(initialCategories);
 
-export async function ServicesSection() {
-  const categories = await getCategories();
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/categories/active`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json.data)) setCategories(json.data);
+    } catch {
+      // Keep showing the last loaded services on silent background failure.
+    }
+  }, []);
+
+  useLiveRefetch(load);
 
   return (
     <section className="bg-[#10182e] py-20 text-white sm:py-24">
@@ -58,7 +65,7 @@ export async function ServicesSection() {
               >
                 {category.image ? (
                   <div className="relative h-48 w-full">
-                    <Image
+                    <SafeImage
                       src={category.image}
                       alt={category.name}
                       fill

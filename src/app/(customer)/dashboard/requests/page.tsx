@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Item = { categoryName?: string; estimatedWeight?: number };
 type CollectionRequest = {
@@ -28,26 +29,27 @@ export default function MyRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    authClient
-      .token()
-      .then(({ data }) =>
-        fetch(`${API}/requests/my`, { headers: { Authorization: `Bearer ${data?.token ?? ""}` } }).then((r) => r.json()),
-      )
-      .then((json) => {
-        if (!cancelled) setRequests(json.data ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load requests. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+  const load = useCallback(async (silent = false) => {
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/requests/my`, {
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+        cache: "no-store",
       });
-    return () => {
-      cancelled = true;
-    };
+      const json = await res.json();
+      setRequests(json.data ?? []);
+      if (silent) setError("");
+    } catch {
+      if (!silent) setError("Could not load requests. Is the backend running?");
+    }
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   const filtered = requests
     .filter((r) => r.requestNumber.toLowerCase().includes(search.toLowerCase()))

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Payment = {
   _id: string;
@@ -22,26 +23,29 @@ export default function PaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    authClient
-      .token()
-      .then(({ data }) =>
-        fetch(`${API}/payments/my`, { headers: { Authorization: `Bearer ${data?.token ?? ""}` } }).then((r) => r.json()),
-      )
-      .then((json) => {
-        if (!cancelled) setPayments(Array.isArray(json.data) ? json.data : []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load payments. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+  const load = useCallback(async (silent = false) => {
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/payments/my`, {
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+        cache: "no-store",
       });
-    return () => {
-      cancelled = true;
-    };
+      const json = await res.json();
+      const list: Payment[] = Array.isArray(json.data) ? json.data : [];
+      setPayments(list);
+      setSelected((prev) => (prev ? list.find((p) => p._id === prev._id) ?? prev : null));
+      if (silent) setError("");
+    } catch {
+      if (!silent) setError("Could not load payments. Is the backend running?");
+    }
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   function requestNumber(p: Payment) {
     return typeof p.requestId === "object" ? p.requestId?.requestNumber ?? "-" : "-";

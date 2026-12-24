@@ -1,7 +1,8 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Item = {
   categoryName?: string;
@@ -48,33 +49,30 @@ export default function OperatorRequestDetailsPage({
   const [notes, setNotes] = useState("");
   const [collectionDate, setCollectionDate] = useState("");
 
-  async function load() {
-    const res = await fetch(`${API}/requests/${id}`, { headers: await authHeaders() });
-    const json = await res.json();
-    setRequest(json.data ?? null);
-    setWeights((json.data?.items ?? []).map((item: Item) => String(item.actualWeight ?? "")));
-    setLoading(false);
-  }
+  const load = useCallback(async (silent = false) => {
+    try {
+      const res = await fetch(`${API}/requests/${id}`, {
+        headers: await authHeaders(),
+        cache: "no-store",
+      });
+      const json = await res.json();
+      setRequest(json.data ?? null);
+      if (!silent) {
+        setWeights((json.data?.items ?? []).map((item: Item) => String(item.actualWeight ?? "")));
+      } else {
+        setError("");
+      }
+    } catch {
+      if (!silent) setError("Could not load request. Is the backend running?");
+    }
+    if (!silent) setLoading(false);
+  }, [id]);
 
   useEffect(() => {
-    let cancelled = false;
-    authHeaders()
-      .then((headers) => fetch(`${API}/requests/${id}`, { headers }).then((r) => r.json()))
-      .then((json) => {
-        if (cancelled) return;
-        setRequest(json.data ?? null);
-        setWeights((json.data?.items ?? []).map((item: Item) => String(item.actualWeight ?? "")));
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load request. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   async function confirmSchedule(e: React.FormEvent) {
     e.preventDefault();

@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Menu, Recycle, User, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Container } from "@/components/shared/container";
+import { SafeImage } from "@/components/shared/safe-image";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 import { cn } from "@/lib/utils";
 
 const publicLinks = [
@@ -25,22 +27,25 @@ export function SiteHeader() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileImage, setProfileImage] = useState("");
 
+  const loadProfileImage = useCallback(async () => {
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/users/me`, {
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (json.data?.image) setProfileImage(json.data.image);
+    } catch {
+      // Keep the current avatar on background refetch failure.
+    }
+  }, []);
+
   useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    authClient
-      .token()
-      .then(({ data }) =>
-        fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${data?.token ?? ""}` } }).then((r) => r.json()),
-      )
-      .then((json) => {
-        if (!cancelled && json.data?.image) setProfileImage(json.data.image);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [session, pathname]);
+    if (session) void loadProfileImage();
+  }, [session, pathname, loadProfileImage]);
+
+  useLiveRefetch(loadProfileImage, Boolean(session));
 
   const role = (session?.user as { role?: string } | undefined)?.role;
   const dashboardHref =
@@ -109,8 +114,7 @@ export function SiteHeader() {
                   className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-transparent py-2 pr-4 pl-2 text-sm font-medium text-white transition hover:bg-white/10"
                 >
                   {avatarImage ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatarImage} alt={session.user.name ?? "Profile"} className="size-8 rounded-full object-cover" />
+                    <SafeImage src={avatarImage} alt={session.user.name ?? "Profile"} className="size-8 rounded-full object-cover" />
                   ) : (
                     <span className="flex size-8 items-center justify-center rounded-full bg-[#c86a42] text-sm font-semibold text-white">
                       {session.user.name?.charAt(0).toUpperCase() ?? "U"}

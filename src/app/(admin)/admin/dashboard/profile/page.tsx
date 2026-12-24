@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { SafeImage } from "@/components/shared/safe-image";
+import { uploadImageToImgBB } from "@/lib/image-upload";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -13,16 +16,17 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
+  const dirtyRef = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    authClient
-      .token()
-      .then(({ data }) =>
-        fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${data?.token ?? ""}` } }).then((r) => r.json()),
-      )
-      .then(async (json) => {
-        if (cancelled) return;
+  const load = useCallback(async (silent = false) => {
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/users/me`, {
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (!dirtyRef.current) {
         if (json.data) {
           setName(json.data.name ?? "");
           setEmail(json.data.email ?? "");
@@ -30,22 +34,23 @@ export default function ProfilePage() {
           setImage(json.data.image ?? "");
         } else {
           const session = await authClient.getSession();
-          if (cancelled) return;
           setName(session.data?.user?.name ?? "");
           setEmail(session.data?.user?.email ?? "");
           setPhone((session.data?.user as { phone?: string } | undefined)?.phone ?? "");
         }
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load profile.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+      }
+      if (silent) setError("");
+    } catch {
+      if (!silent) setError("Could not load profile.");
+    }
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,7 +75,9 @@ export default function ProfilePage() {
     });
     const json = await res.json();
     if (!res.ok) return setError(json.message ?? "Failed to update profile.");
+    dirtyRef.current = false;
     setSuccess("Profile updated successfully.");
+    void load(true);
   }
 
   const inputClass =
@@ -90,12 +97,11 @@ export default function ProfilePage() {
 
       <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-6">
         {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="Profile" className="h-20 w-20 rounded-full object-cover" />
+          <SafeImage src={image} alt="Profile" className="h-20 w-20 rounded-full object-cover" />
         ) : null}
-        <input className={inputClass} placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <input className={inputClass} placeholder="Full name" value={name} onChange={(e) => { dirtyRef.current = true; setName(e.target.value); }} required />
         <input className={`${inputClass} opacity-60`} placeholder="Email" value={email} disabled />
-        <input className={inputClass} placeholder="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input className={inputClass} placeholder="Phone number" value={phone} onChange={(e) => { dirtyRef.current = true; setPhone(e.target.value); }} />
         <label className="flex cursor-pointer items-center justify-center rounded-[14px] border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white/70 transition hover:bg-white/10">
           {image ? "Profile image selected" : "Upload profile image (optional)"}
           <input
@@ -105,14 +111,9 @@ export default function ProfilePage() {
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
-              const form = new FormData();
-              form.append("image", file);
-              const res = await fetch(
-                `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`,
-                { method: "POST", body: form },
-              );
-              const json = await res.json();
-              if (json.data?.url) setImage(json.data.url);
+              dirtyRef.current = true;
+              const url = await uploadImageToImgBB(file).catch(() => null);
+              if (url) setImage(url);
             }}
           />
         </label>

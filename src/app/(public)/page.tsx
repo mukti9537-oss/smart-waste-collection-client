@@ -17,7 +17,7 @@ export default async function HomePage() {
       <HeroSection />
       <FeatureCards categories={categories} error={error} />
       <HowItWorks />
-      <ServicesSection />
+      <ServicesSection initialCategories={categories} />
       <WhyChooseUs />
       <RecyclingAwareness />
       <CtaSection />

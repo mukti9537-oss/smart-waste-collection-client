@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { PasswordInput } from "@/components/shared/password-input";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Operator = {
     _id: string;
@@ -41,47 +42,30 @@ export default function AdminOperatorsPage() {
     const [saving, setSaving] = useState(false);
     const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
 
-    const load = useCallback(async () => {
+    const load = useCallback(async (silent = false) => {
         try {
             const headers = await authHeaders();
             const [opRes, reqRes] = await Promise.all([
-                fetch(`${API}/users?role=OPERATOR`, { headers }),
-                fetch(`${API}/requests`, { headers }),
+                fetch(`${API}/users?role=OPERATOR`, { headers, cache: "no-store" }),
+                fetch(`${API}/requests`, { headers, cache: "no-store" }),
             ]);
             const opJson = await opRes.json();
             const reqJson = await reqRes.json();
-            setOperators(opJson.data ?? []);
+            const list: Operator[] = opJson.data ?? [];
+            setOperators(list);
             setRequests(reqJson.data ?? []);
+            setDetails((prev) => (prev ? list.find((op) => op._id === prev._id) ?? prev : null));
         } catch {
-            setError("Could not load operators. Is the backend running?");
+            if (!silent) setError("Could not load operators. Is the backend running?");
         }
-        setLoading(false);
+        if (!silent) setLoading(false);
     }, []);
 
     useEffect(() => {
-        let cancelled = false;
-        authHeaders()
-            .then((headers) =>
-                Promise.all([
-                    fetch(`${API}/users?role=OPERATOR`, { headers }).then((r) => r.json()),
-                    fetch(`${API}/requests`, { headers }).then((r) => r.json()),
-                ]),
-            )
-            .then(([opJson, reqJson]) => {
-                if (cancelled) return;
-                setOperators(opJson.data ?? []);
-                setRequests(reqJson.data ?? []);
-            })
-            .catch(() => {
-                if (!cancelled) setError("Could not load operators. Is the backend running?");
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+        void load();
+    }, [load]);
+
+    useLiveRefetch(() => load(true));
 
     async function handleCreate(e: React.FormEvent) {
         e.preventDefault();

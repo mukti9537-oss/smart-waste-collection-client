@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -15,6 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Stats = {
   totalCustomers: number;
@@ -60,26 +61,28 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    authClient
-      .token()
-      .then(({ data }) =>
-        fetch(`${API}/stats/admin`, {
-          headers: { Authorization: `Bearer ${data?.token ?? ""}` },
-        }),
-      )
-      .then((res) => res.json())
-      .then((json) => {
-        if (!cancelled) setStats(json.data ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load dashboard stats.");
+  const load = useCallback(async (silent = false) => {
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/stats/admin`, {
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+        cache: "no-store",
       });
-    return () => {
-      cancelled = true;
-    };
+      const json = await res.json();
+      if (json.data) {
+        setStats(json.data);
+        if (silent) setError("");
+      }
+    } catch {
+      if (!silent) setError("Could not load dashboard stats.");
+    }
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   if (error) return <p className="p-6 text-sm text-red-300">{error}</p>;
   if (!stats) return <p className="p-6 text-sm text-white/60">Loading dashboard...</p>;

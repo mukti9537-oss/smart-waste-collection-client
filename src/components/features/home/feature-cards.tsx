@@ -1,8 +1,12 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Leaf } from "lucide-react";
 import { Container } from "@/components/shared/container";
+import { SafeImage } from "@/components/shared/safe-image";
 import type { WasteCategory } from "@/lib/public-api";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 interface FeatureCardsProps {
   categories: WasteCategory[];
@@ -12,7 +16,7 @@ interface FeatureCardsProps {
 function CategoryImage({ category }: { category: WasteCategory }) {
   if (category.image) {
     return (
-      <Image
+      <SafeImage
         src={category.image}
         alt={category.name}
         fill
@@ -32,7 +36,28 @@ function CategoryImage({ category }: { category: WasteCategory }) {
 }
 
 export function FeatureCards({ categories, error }: FeatureCardsProps) {
-  const displayCategories = categories.slice(0, 3);
+  const [liveCategories, setLiveCategories] = useState(categories);
+  const [liveError, setLiveError] = useState(error);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/categories/active`,
+        { cache: "no-store" },
+      );
+      const json = await res.json();
+      if (Array.isArray(json.data)) {
+        setLiveCategories(json.data);
+        setLiveError(null);
+      }
+    } catch {
+      // Keep showing the last loaded categories on silent background failure.
+    }
+  }, []);
+
+  useLiveRefetch(load);
+
+  const displayCategories = liveCategories.slice(0, 3);
 
   return (
     <section className="relative bg-[#10182e] py-16 text-white sm:py-20">
@@ -43,10 +68,10 @@ export function FeatureCards({ categories, error }: FeatureCardsProps) {
           </p>
         </div>
 
-        {error ? (
+        {liveError ? (
           <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-6 text-sm text-white/72 backdrop-blur">
             <p className="font-medium text-white">Could not load categories</p>
-            <p className="mt-2 text-white/72">{error}</p>
+            <p className="mt-2 text-white/72">{liveError}</p>
           </div>
         ) : displayCategories.length === 0 ? (
           <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-10 text-center backdrop-blur">

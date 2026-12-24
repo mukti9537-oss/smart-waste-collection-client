@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import Image from "next/image";
+import { SafeImage } from "@/components/shared/safe-image";
+import { uploadImageToImgBB } from "@/lib/image-upload";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Category = {
   _id: string;
@@ -41,50 +43,34 @@ export default function AdminCategoriesPage() {
     isActive: true,
   });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      const res = await fetch(`${API}/categories`);
+      const res = await fetch(`${API}/categories`, { cache: "no-store" });
       const json = await res.json();
-      setCategories(json.data ?? []);
+      const list: Category[] = json.data ?? [];
+      setCategories(list);
+      setDetails((prev) => (prev ? list.find((c) => c._id === prev._id) ?? prev : null));
     } catch {
-      setError("Could not load categories. Is the backend running?");
+      if (!silent) setError("Could not load categories. Is the backend running?");
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch(`${API}/categories`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (!cancelled) setCategories(json.data ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load categories. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError("");
     setUploading(true);
-    const formData = new FormData();
-    formData.append("image", file);
     try {
-      const res = await fetch(
-        `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`,
-        { method: "POST", body: formData },
-      );
-      const json = await res.json();
-      if (!res.ok || !json.data?.url) throw new Error("Upload failed");
-      setForm((prev) => ({ ...prev, image: json.data.url }));
+      const url = await uploadImageToImgBB(file);
+      if (!url) throw new Error("Upload failed");
+      setForm((prev) => ({ ...prev, image: url }));
     } catch {
       setError("Image upload failed. Check the ImageBB API key.");
     }
@@ -173,7 +159,7 @@ export default function AdminCategoriesPage() {
             {uploading ? "Uploading image..." : form.image ? "Image uploaded - change image" : "Upload image from device"}
             <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
           </label>
-          {form.image ? <Image width={80} height={112} src={form.image} alt="Preview" className="h-28 w-full rounded-xl object-cover" /> : null}
+          {form.image ? <SafeImage width={80} height={112} src={form.image} alt="Preview" className="h-28 w-full rounded-xl object-cover" /> : null}
         </div>
         <input className={inputClass} placeholder="Examples (comma separated)" value={form.examples} onChange={(e) => setForm({ ...form, examples: e.target.value })} />
         <textarea className={`${inputClass} md:col-span-2`} placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -205,7 +191,7 @@ export default function AdminCategoriesPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {categories.map((cat) => (
             <div key={cat._id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-              {cat.image ? <Image width={144} height={144} src={cat.image} alt={cat.name} className="mb-4 h-36 w-full rounded-xl object-cover" /> : null}
+              {cat.image ? <SafeImage width={144} height={144} src={cat.image} alt={cat.name} className="mb-4 h-36 w-full rounded-xl object-cover" /> : null}
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">{cat.name}</h2>
                 <span className={`rounded-full px-2.5 py-1 text-xs ${cat.isActive ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white/50"}`}>
@@ -236,7 +222,7 @@ export default function AdminCategoriesPage() {
       {details ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" onClick={() => setDetails(null)}>
           <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#1a1a22] p-6" onClick={(e) => e.stopPropagation()}>
-            {details.image ? <Image width={192} height={192} src={details.image} alt={details.name} className="mb-4 h-48 w-full rounded-xl object-cover" /> : null}
+            {details.image ? <SafeImage width={192} height={192} src={details.image} alt={details.name} className="mb-4 h-48 w-full rounded-xl object-cover" /> : null}
             <h2 className="text-xl font-semibold">{details.name}</h2>
             <p className="mt-2 text-sm text-white/70">{details.description}</p>
             <p className="mt-3 text-sm text-[#e7b48f]">Tk {details.pricePerKg} / kg</p>

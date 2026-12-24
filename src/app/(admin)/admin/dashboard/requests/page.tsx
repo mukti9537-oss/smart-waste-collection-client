@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Person = { _id: string; name: string; email: string; phone?: string; role?: string };
 type Item = {
@@ -62,49 +63,31 @@ export default function AdminRequestsPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
       const headers = await authHeaders();
       const [reqRes, userRes] = await Promise.all([
-        fetch(`${API}/requests`, { headers }),
-        fetch(`${API}/users`, { headers }),
+        fetch(`${API}/requests`, { headers, cache: "no-store" }),
+        fetch(`${API}/users`, { headers, cache: "no-store" }),
       ]);
       const reqJson = await reqRes.json();
       const userJson = await userRes.json();
-      setRequests(reqJson.data ?? []);
+      const list: CollectionRequest[] = reqJson.data ?? [];
+      setRequests(list);
+      setDetails((prev) => (prev ? list.find((r) => r._id === prev._id) ?? prev : null));
       const users: Person[] = userJson.data ?? [];
       setOperators(users.filter((u) => u.role === "OPERATOR"));
     } catch {
-      setError("Could not load requests. Is the backend running?");
+      if (!silent) setError("Could not load requests. Is the backend running?");
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    authHeaders()
-      .then((headers) =>
-        Promise.all([
-          fetch(`${API}/requests`, { headers }).then((r) => r.json()),
-          fetch(`${API}/users`, { headers }).then((r) => r.json()),
-        ]),
-      )
-      .then(([reqJson, userJson]) => {
-        if (cancelled) return;
-        setRequests(reqJson.data ?? []);
-        const users: Person[] = userJson.data ?? [];
-        setOperators(users.filter((u) => u.role === "OPERATOR"));
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load requests. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   const filtered = useMemo(() => {
     const result = requests.filter((req) => {

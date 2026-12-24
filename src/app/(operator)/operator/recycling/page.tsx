@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Item = {
   categoryId?: string;
@@ -36,45 +37,31 @@ export default function OperatorRecyclingPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      const res = await fetch(`${API}/requests/assigned`, { headers: await authHeaders() });
+      const res = await fetch(`${API}/requests/assigned`, {
+        headers: await authHeaders(),
+        cache: "no-store",
+      });
       const json = await res.json();
-      setRequests(
-        (json.data ?? []).filter(
-          (r: CollectionRequest) =>
-            r.paymentStatus === "PAID" || ["PAID", "COMPLETED"].includes(r.status),
-        ),
+      const list: CollectionRequest[] = (json.data ?? []).filter(
+        (r: CollectionRequest) =>
+          r.paymentStatus === "PAID" || ["PAID", "COMPLETED"].includes(r.status),
       );
+      setRequests(list);
+      setSelected((prev) => (prev ? list.find((r) => r._id === prev._id) ?? null : null));
+      if (silent) setError("");
     } catch {
-      setError("Could not load requests. Is the backend running?");
+      if (!silent) setError("Could not load requests. Is the backend running?");
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    authHeaders()
-      .then((headers) => fetch(`${API}/requests/assigned`, { headers }).then((r) => r.json()))
-      .then((json) => {
-        if (cancelled) return;
-        setRequests(
-          (json.data ?? []).filter(
-            (r: CollectionRequest) =>
-              r.paymentStatus === "PAID" || ["PAID", "COMPLETED"].includes(r.status),
-          ),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load requests. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   function selectRequest(req: CollectionRequest) {
     setSelected(req);

@@ -22,7 +22,7 @@ export async function getActiveCategories(): Promise<{
 }> {
   try {
     const response = await fetch(`${API_BASE_URL}/categories?isActive=true`, {
-      next: { revalidate: 60 },
+      cache: "no-store",
     });
 
     const payload = (await response.json().catch(() => null)) as ApiEnvelope<WasteCategory[]> | null;

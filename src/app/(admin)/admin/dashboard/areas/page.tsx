@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Area = {
   _id: string;
@@ -34,34 +35,22 @@ export default function AdminAreasPage() {
     isActive: true,
   });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      const res = await fetch(`${API}/areas`);
+      const res = await fetch(`${API}/areas`, { cache: "no-store" });
       const json = await res.json();
       setAreas(json.data ?? []);
     } catch {
-      setError("Could not load areas. Is the backend running?");
+      if (!silent) setError("Could not load areas. Is the backend running?");
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch(`${API}/areas`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (!cancelled) setAreas(json.data ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load areas. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   function startEdit(area: Area) {
     setEditingId(area._id);

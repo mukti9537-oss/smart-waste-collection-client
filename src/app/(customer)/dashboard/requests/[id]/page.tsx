@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { SafeImage } from "@/components/shared/safe-image";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Item = {
   categoryName?: string;
@@ -47,30 +49,28 @@ export default function RequestDetailsPage() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    authClient
-      .token()
-      .then(async ({ data }) => {
-        const headers = { Authorization: `Bearer ${data?.token ?? ""}` };
-        const reqJson = await fetch(`${API}/requests/${id}`, { headers }).then((r) => r.json());
-        const recJson = await fetch(`${API}/recycling-records/request/${id}`, { headers })
-          .then((r) => r.json())
-          .catch(() => ({ data: [] }));
-        if (cancelled) return;
-        setRequest(reqJson.data ?? null);
-        setRecycling(Array.isArray(recJson.data) ? recJson.data : []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load request details.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(async (silent = false) => {
+    try {
+      const { data } = await authClient.token();
+      const headers = { Authorization: `Bearer ${data?.token ?? ""}` };
+      const reqJson = await fetch(`${API}/requests/${id}`, { headers, cache: "no-store" }).then((r) => r.json());
+      const recJson = await fetch(`${API}/recycling-records/request/${id}`, { headers, cache: "no-store" })
+        .then((r) => r.json())
+        .catch(() => ({ data: [] }));
+      setRequest(reqJson.data ?? null);
+      setRecycling(Array.isArray(recJson.data) ? recJson.data : []);
+      if (silent) setError("");
+    } catch {
+      if (!silent) setError("Could not load request details.");
+    }
+    if (!silent) setLoading(false);
   }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   async function handleCancel() {
     if (!window.confirm("Cancel this request?")) return;
@@ -167,8 +167,7 @@ export default function RequestDetailsPage() {
         {(request.items ?? []).map((item, index) => (
           <div key={index} className="flex flex-wrap items-center gap-4">
             {item.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.image} alt={item.categoryName ?? "Waste"} className="h-20 w-20 rounded-2xl object-cover" />
+              <SafeImage src={item.image} alt={item.categoryName ?? "Waste"} className="h-20 w-20 rounded-2xl object-cover" />
             ) : null}
             <div className="text-sm">
               <p>{item.categoryName}</p>

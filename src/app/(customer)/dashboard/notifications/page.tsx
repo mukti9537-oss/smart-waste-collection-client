@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Notification = {
   _id: string;
@@ -19,28 +20,27 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    authClient
-      .token()
-      .then(({ data }) =>
-        fetch(`${API}/notifications/my`, {
-          headers: { Authorization: `Bearer ${data?.token ?? ""}` },
-        }).then((r) => r.json()),
-      )
-      .then((json) => {
-        if (!cancelled) setNotifications(Array.isArray(json.data) ? json.data : []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load notifications.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+  const load = useCallback(async (silent = false) => {
+    try {
+      const { data } = await authClient.token();
+      const res = await fetch(`${API}/notifications/my`, {
+        headers: { Authorization: `Bearer ${data?.token ?? ""}` },
+        cache: "no-store",
       });
-    return () => {
-      cancelled = true;
-    };
+      const json = await res.json();
+      setNotifications(Array.isArray(json.data) ? json.data : []);
+      if (silent) setError("");
+    } catch {
+      if (!silent) setError("Could not load notifications.");
+    }
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   async function markRead(id: string) {
     const { data } = await authClient.token();

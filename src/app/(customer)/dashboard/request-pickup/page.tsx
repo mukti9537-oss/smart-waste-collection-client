@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { uploadImageToImgBB } from "@/lib/image-upload";
+import { useLiveRefetch } from "@/lib/use-live-refetch";
 
 type Category = { _id: string; name: string; description?: string; image?: string; pricePerKg: number };
 type Area = { _id: string; name: string; city: string };
@@ -24,29 +26,32 @@ export default function RequestPickupPage() {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      fetch(`${API}/categories/active`).then((r) => r.json()),
-      fetch(`${API}/areas`).then((r) => r.json()).catch(() => ({ data: [] })),
-    ])
-      .then(([catJson, areaJson]) => {
-        if (cancelled) return;
-        setCategories(catJson.data ?? []);
-        const list = (areaJson.data ?? []).filter((a: Area & { isActive?: boolean }) => a.isActive !== false);
-        setAreas(list);
-        if (list[0]) setAreaId(list[0]._id);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load categories. Is the backend running?");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(async (silent = false) => {
+    try {
+      const [catJson, areaJson] = await Promise.all([
+        fetch(`${API}/categories/active`, { cache: "no-store" }).then((r) => r.json()),
+        fetch(`${API}/areas`, { cache: "no-store" })
+          .then((r) => r.json())
+          .catch(() => ({ data: [] })),
+      ]);
+      setCategories(catJson.data ?? []);
+      const list: Area[] = (areaJson.data ?? []).filter(
+        (a: Area & { isActive?: boolean }) => a.isActive !== false,
+      );
+      setAreas(list);
+      setAreaId((prev) => prev || list[0]?._id || "");
+      if (silent) setError("");
+    } catch {
+      if (!silent) setError("Could not load categories. Is the backend running?");
+    }
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useLiveRefetch(() => load(true));
 
   function toggle(cat: Category) {
     setSelected((prev) => {
@@ -167,15 +172,12 @@ export default function RequestPickupPage() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const form = new FormData();
-                      form.append("image", file);
-                      const res = await fetch(
-                        `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`,
-                        { method: "POST", body: form },
-                      );
-                      const json = await res.json();
-                      if (json.data?.url) {
-                        setSelected({ ...selected, [cat._id]: { ...selected[cat._id], image: json.data.url } });
+                      const url = await uploadImageToImgBB(file).catch(() => null);
+                      if (url) {
+                        setSelected((prev) => ({
+                          ...prev,
+                          [cat._id]: { ...prev[cat._id], image: url },
+                        }));
                       }
                     }}
                   />
