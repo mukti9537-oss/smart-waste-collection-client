@@ -34,6 +34,7 @@ type CollectionRequest = {
 const API = process.env.NEXT_PUBLIC_API_URL;
 const STATUSES = ["PENDING", "ASSIGNED", "SCHEDULED", "IN_PROGRESS", "COLLECTED", "COMPLETED", "REJECTED", "CANCELLED"];
 const PAYMENT_STATUSES = ["UNPAID", "PENDING", "PAID", "FAILED"];
+const PAGE_SIZE = 5;
 
 async function authHeaders() {
   const { data } = await authClient.token();
@@ -53,6 +54,8 @@ export default function AdminRequestsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
+  const [page, setPage] = useState(1);
   const [details, setDetails] = useState<CollectionRequest | null>(null);
   const [operatorChoice, setOperatorChoice] = useState<Record<string, string>>({});
   const [rejectReason, setRejectReason] = useState<Record<string, string>>({});
@@ -103,20 +106,29 @@ export default function AdminRequestsPage() {
     };
   }, []);
 
-  const filtered = useMemo(
-    () =>
-      requests.filter((req) => {
-        const q = search.trim().toLowerCase();
-        const matchesSearch =
-          !q ||
-          req.requestNumber.toLowerCase().includes(q) ||
-          personName(req.customerId).toLowerCase().includes(q);
-        const matchesStatus = !statusFilter || req.status === statusFilter;
-        const matchesPayment = !paymentFilter || req.paymentStatus === paymentFilter;
-        return matchesSearch && matchesStatus && matchesPayment;
-      }),
-    [requests, search, statusFilter, paymentFilter],
-  );
+  const filtered = useMemo(() => {
+    const result = requests.filter((req) => {
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        req.requestNumber.toLowerCase().includes(q) ||
+        personName(req.customerId).toLowerCase().includes(q);
+      const matchesStatus = !statusFilter || req.status === statusFilter;
+      const matchesPayment = !paymentFilter || req.paymentStatus === paymentFilter;
+      return matchesSearch && matchesStatus && matchesPayment;
+    });
+
+    return [...result].sort((a, b) => {
+      if (sortBy === "oldest") return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      if (sortBy === "fee-high") return b.estimatedFee - a.estimatedFee;
+      if (sortBy === "fee-low") return a.estimatedFee - b.estimatedFee;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [requests, search, statusFilter, paymentFilter, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   async function approveAndAssign(req: CollectionRequest) {
     const operatorId = operatorChoice[req._id];
@@ -161,19 +173,49 @@ export default function AdminRequestsPage() {
           className={`${inputClass} min-w-64 flex-1`}
           placeholder="Search by request number or customer name"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
         />
-        <select className={inputClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+        <select
+          className={inputClass}
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+        >
           <option value="" className="text-black">All Statuses</option>
           {STATUSES.map((s) => (
             <option key={s} value={s} className="text-black">{s}</option>
           ))}
         </select>
-        <select className={inputClass} value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}>
+        <select
+          className={inputClass}
+          value={paymentFilter}
+          onChange={(e) => {
+            setPaymentFilter(e.target.value);
+            setPage(1);
+          }}
+        >
           <option value="" className="text-black">All Payment Statuses</option>
           {PAYMENT_STATUSES.map((s) => (
             <option key={s} value={s} className="text-black">{s}</option>
           ))}
+        </select>
+        <select
+          className={inputClass}
+          value={sortBy}
+          onChange={(e) => {
+            setSortBy(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="newest" className="text-black">Newest First</option>
+          <option value="oldest" className="text-black">Oldest First</option>
+          <option value="fee-high" className="text-black">Fee: High to Low</option>
+          <option value="fee-low" className="text-black">Fee: Low to High</option>
         </select>
       </div>
 
@@ -184,68 +226,97 @@ export default function AdminRequestsPage() {
       ) : filtered.length === 0 ? (
         <p className="text-sm text-white/60">No collection requests found.</p>
       ) : (
-        <div className="space-y-4">
-          {filtered.map((req) => (
-            <div key={req._id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-semibold">{req.requestNumber}</h2>
-                  <p className="mt-1 text-sm text-white/60">
-                    Customer: {personName(req.customerId)} | Operator: {personName(req.assignedOperatorId)}
-                  </p>
+        <>
+          <div className="space-y-4">
+            {paginated.map((req) => (
+              <div key={req._id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-semibold">{req.requestNumber}</h2>
+                    <p className="mt-1 text-sm text-white/60">
+                      Customer: {personName(req.customerId)} | Operator: {personName(req.assignedOperatorId)}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="rounded-full bg-[#c86a42]/15 px-3 py-1 text-xs text-[#f0c9b3]">{req.status}</span>
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{req.paymentStatus}</span>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <span className="rounded-full bg-[#c86a42]/15 px-3 py-1 text-xs text-[#f0c9b3]">{req.status}</span>
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{req.paymentStatus}</span>
-                </div>
-              </div>
-              <p className="mt-3 text-sm text-white/60">
-                {req.items.map((i) => `${i.categoryName} (${i.estimatedWeight} kg)`).join(", ")}
-              </p>
-              <p className="mt-1 text-sm text-[#e7b48f]">Estimated fee: Tk {req.estimatedFee}</p>
+                <p className="mt-3 text-sm text-white/60">
+                  {req.items.map((i) => `${i.categoryName} (${i.estimatedWeight} kg)`).join(", ")}
+                </p>
+                <p className="mt-1 text-sm text-[#e7b48f]">Estimated fee: Tk {req.estimatedFee}</p>
 
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <button onClick={() => setDetails(req)} className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:bg-white/10">
-                  View Details
-                </button>
-                {!["COMPLETED", "CANCELLED", "REJECTED"].includes(req.status) ? (
-                  <>
-                    <select
-                      className="rounded-full border border-white/20 bg-transparent px-3 py-2 text-xs text-white"
-                      value={operatorChoice[req._id] ?? ""}
-                      onChange={(e) => setOperatorChoice({ ...operatorChoice, [req._id]: e.target.value })}
-                    >
-                      <option value="" className="text-black">Select Operator</option>
-                      {operators.map((op) => (
-                        <option key={op._id} value={op._id} className="text-black">{op.name}</option>
-                      ))}
-                    </select>
-                    <button onClick={() => approveAndAssign(req)} className="rounded-full bg-[#c86a42] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#b85d39]">
-                      {req.assignedOperatorId ? "Reassign Operator" : "Approve and Assign"}
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <button onClick={() => setDetails(req)} className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:bg-white/10">
+                    View Details
+                  </button>
+                  {!["COMPLETED", "CANCELLED", "REJECTED"].includes(req.status) ? (
+                    <>
+                      <select
+                        className="rounded-full border border-white/20 bg-transparent px-3 py-2 text-xs text-white"
+                        value={operatorChoice[req._id] ?? ""}
+                        onChange={(e) => setOperatorChoice({ ...operatorChoice, [req._id]: e.target.value })}
+                      >
+                        <option value="" className="text-black">Select Operator</option>
+                        {operators.map((op) => (
+                          <option key={op._id} value={op._id} className="text-black">{op.name}</option>
+                        ))}
+                      </select>
+                      <button onClick={() => approveAndAssign(req)} className="rounded-full bg-[#c86a42] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#b85d39]">
+                        {req.assignedOperatorId ? "Reassign Operator" : "Approve and Assign"}
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+
+                {["PENDING", "ASSIGNED", "SCHEDULED"].includes(req.status) ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <input
+                      className="min-w-64 flex-1 rounded-full border border-white/20 bg-transparent px-4 py-2 text-xs text-white placeholder:text-white/35"
+                      placeholder="Rejection reason"
+                      value={rejectReason[req._id] ?? ""}
+                      onChange={(e) => setRejectReason({ ...rejectReason, [req._id]: e.target.value })}
+                    />
+                    <button onClick={() => reject(req)} className="rounded-full border border-red-400/30 px-4 py-2 text-xs text-red-300 transition hover:bg-red-500/10">
+                      Reject Request
                     </button>
-                  </>
+                  </div>
+                ) : null}
+                {req.status === "REJECTED" && req.rejectionReason ? (
+                  <p className="mt-3 text-sm text-red-300">Rejection reason: {req.rejectionReason}</p>
                 ) : null}
               </div>
+            ))}
+          </div>
 
-              {["PENDING", "ASSIGNED", "SCHEDULED"].includes(req.status) ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <input
-                    className="min-w-64 flex-1 rounded-full border border-white/20 bg-transparent px-4 py-2 text-xs text-white placeholder:text-white/35"
-                    placeholder="Rejection reason"
-                    value={rejectReason[req._id] ?? ""}
-                    onChange={(e) => setRejectReason({ ...rejectReason, [req._id]: e.target.value })}
-                  />
-                  <button onClick={() => reject(req)} className="rounded-full border border-red-400/30 px-4 py-2 text-xs text-red-300 transition hover:bg-red-500/10">
-                    Reject Request
-                  </button>
-                </div>
-              ) : null}
-              {req.status === "REJECTED" && req.rejectionReason ? (
-                <p className="mt-3 text-sm text-red-300">Rejection reason: {req.rejectionReason}</p>
-              ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-white/60">
+              Showing {paginated.length} of {filtered.length} requests
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(currentPage - 1)}
+                className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:bg-white/10 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="px-1 text-xs text-white/60">
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(currentPage + 1)}
+                className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:bg-white/10 disabled:opacity-40"
+              >
+                Next
+              </button>
             </div>
-          ))}
-        </div>
+          </div>
+        </>
       )}
 
       {details ? (
