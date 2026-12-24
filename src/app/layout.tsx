@@ -6,6 +6,7 @@ import { AppProviders } from "@/providers";
 import { cn } from "@/lib/utils";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import AiChatbot from "@/components/shared/ai-chatbot";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -37,6 +38,7 @@ export default function RootLayout({
             <div className="flex-1">{children}</div>
             <SiteFooter />
           </div>
+          <AiChatbot />
         </AppProviders>
       </body>
     </html>
