@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api-client";
 
 function GoogleLogo() {
   return (
@@ -44,10 +45,32 @@ export default function RegisterPage() {
       password,
       phone,
     });
-    setLoading(false);
 
     if (signUpError) {
+      setLoading(false);
       setError(signUpError.message ?? "Registration failed. Please try again.");
+      return;
+    }
+
+    // Save the profile on the backend server right after registration.
+    // Retry a few times because the session token can take a moment.
+    let synced = false;
+    for (let attempt = 0; attempt < 3 && !synced; attempt++) {
+      try {
+        await apiFetch("/users/sync", {
+          method: "POST",
+          body: JSON.stringify({ name: name.trim(), email, phone }),
+        });
+        synced = true;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+
+    setLoading(false);
+
+    if (!synced) {
+      setError("Account created, but profile could not be saved. Please login and try again.");
       return;
     }
 

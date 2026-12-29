@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api-client";
 
 function GoogleLogo() {
   return (
@@ -42,12 +43,26 @@ function LoginForm() {
 
     setLoading(true);
     const { data, error: signInError } = await authClient.signIn.email({ email, password });
-    setLoading(false);
 
     if (signInError) {
+      setLoading(false);
       setError(signInError.message ?? "Login failed. Check your email and password.");
       return;
     }
+
+    // Check the profile exists on the backend server.
+    try {
+      await apiFetch("/users/me");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      if (message.toLowerCase().includes("not found")) {
+        await authClient.signOut();
+        setLoading(false);
+        setError("Account not found. Please register first.");
+        return;
+      }
+    }
+    setLoading(false);
 
     const role = (data?.user as { role?: string } | undefined)?.role;
     const callbackUrl = searchParams.get("callbackUrl");
